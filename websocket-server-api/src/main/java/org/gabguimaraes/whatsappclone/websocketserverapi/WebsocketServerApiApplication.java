@@ -7,7 +7,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
         "org.gabguimaraes.whatsappclone.websocketserverapi",
         "config",
         "controller",
-        "model"
+        "model",
+        "service"
 })
 public class WebsocketServerApiApplication {
 

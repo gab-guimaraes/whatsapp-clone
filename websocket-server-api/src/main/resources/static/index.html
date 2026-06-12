@@ -142,6 +142,34 @@
             box-shadow: 0 0 0 6px rgba(37, 211, 102, 0.14);
         }
 
+        .client-id {
+            margin-top: 14px;
+            display: grid;
+            gap: 8px;
+        }
+
+        .client-id span {
+            color: var(--muted);
+            font-size: 0.82rem;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+        }
+
+        .client-id code {
+            display: block;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #cfe9d8;
+            font-size: 0.86rem;
+            word-break: break-all;
+        }
+
+        .client-id input {
+            width: 100%;
+        }
+
         .actions {
             display: grid;
             gap: 14px;
@@ -352,9 +380,20 @@
 
         <div class="status-card">
             <div class="status-label">Conexão</div>
-            <div class="status-pill">
+            <div class="status-pill" id="connection-state">
                 <span class="status-dot"></span>
                 Pronto para conectar
+            </div>
+            <div class="client-id">
+                <span>Seu UUID</span>
+                <input
+                    type="text"
+                    id="user-id"
+                    class="field"
+                    placeholder="Cole o UUID manualmente"
+                    autocomplete="off"
+                    spellcheck="false"
+                >
             </div>
         </div>
 
@@ -373,7 +412,7 @@
                 <strong>Sala pública</strong>
                 <span>Mensagens em tempo real via STOMP + SockJS</span>
             </div>
-            <div class="chat-badge">Online</div>
+            <div class="chat-badge">Desconectado</div>
         </header>
 
         <div class="chat-scroll">
@@ -392,14 +431,39 @@
 
 <script>
     var stompClient = null;
+    var uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    function getManualUserId() {
+        var userId = document.getElementById('user-id').value.trim();
+
+        if (!userId) {
+            alert("Informe o UUID manualmente antes de conectar.");
+            return null;
+        }
+
+        if (!uuidPattern.test(userId)) {
+            alert("UUID inválido. Use um formato válido, por exemplo: 550e8400-e29b-41d4-a716-446655440000");
+            return null;
+        }
+
+        return userId;
+    }
 
     function conectar() {
+        var userId = getManualUserId();
+
+        if (!userId) {
+            return;
+        }
+
         // 1. Faz o Handshake na porta que configuramos no Spring
         var socket = new SockJS('/ws-connect');
         stompClient = Stomp.over(socket);
 
-        stompClient.connect({}, function (frame) {
+        stompClient.connect({'user-id': userId}, function (frame) {
             console.log('Conectado: ' + frame);
+            document.getElementById('connection-state').innerHTML = '<span class="status-dot"></span> Conectado';
+            document.querySelector('.chat-badge').textContent = 'Online';
             alert("Conectado com sucesso!");
 
             // 2. Sintoniza na rádio (Subscribe) para ouvir as respostas do servidor
@@ -412,6 +476,11 @@
     }
 
     function enviarMensagem() {
+        if (!stompClient) {
+            alert("Conecte primeiro ao servidor.");
+            return;
+        }
+
         var remetente = document.getElementById('nome').value;
         var texto = document.getElementById('mensagem').value;
         var payload = JSON.stringify({'remetente': remetente, 'texto': texto});

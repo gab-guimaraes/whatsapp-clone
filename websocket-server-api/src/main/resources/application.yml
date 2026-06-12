@@ -1,0 +1,12 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: websocket-server-api
+
+app:
+  session-api:
+    base-url: ${SESSION_API_BASE_URL:http://localhost:8081}
+  websocket-server:
+    url: ${WEBSOCKET_SERVER_URL:ws://localhost:8080/ws-connect}
