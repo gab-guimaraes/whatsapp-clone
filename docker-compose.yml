@@ -1,9 +1,43 @@
 services:
+  cassandra:
+    image: cassandra:5.0
+    ports:
+      - "9042:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: whatsapp-clone
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  cassandra-init:
+    image: cassandra:5.0
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    volumes:
+      - ./docker/cassandra/init.cql:/init.cql:ro
+    command: ["cqlsh", "cassandra", "9042", "-f", "/init.cql"]
+
   user-api:
     build:
       context: ./user-api
     ports:
       - "8081:8080"
+    environment:
+      SPRING_CASSANDRA_CONTACT_POINTS: cassandra
+      SPRING_CASSANDRA_PORT: 9042
+      SPRING_CASSANDRA_KEYSPACE_NAME: whatsapp_clone
+      SPRING_CASSANDRA_LOCAL_DATACENTER: datacenter1
+    depends_on:
+      cassandra-init:
+        condition: service_completed_successfully
 
   websocket-server-api:
     build:
@@ -30,3 +64,6 @@ services:
   delivery-worker:
     build:
       context: ./delivery-worker
+
+volumes:
+  cassandra-data:
