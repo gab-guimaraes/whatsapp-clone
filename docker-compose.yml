@@ -1,0 +1,32 @@
+services:
+  user-api:
+    build:
+      context: ./user-api
+    ports:
+      - "8081:8080"
+
+  websocket-server-api:
+    build:
+      context: ./websocket-server-api
+    ports:
+      - "8082:8080"
+
+  session-api:
+    build:
+      context: ./session-api
+    ports:
+      - "8083:8080"
+
+  retrieve-messages-api:
+    build:
+      context: ./retrieve-messages-api
+    ports:
+      - "8084:8080"
+
+  message-worker:
+    build:
+      context: ./message-worker
+
+  delivery-worker:
+    build:
+      context: ./delivery-worker
