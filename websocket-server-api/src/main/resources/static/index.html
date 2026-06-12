@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Clone WebSocket</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+    <style>
+        :root {
+            --wa-green: #25d366;
+            --wa-green-dark: #128c7e;
+            --wa-teal: #075e54;
+            --wa-bg: #0b141a;
+            --panel: #111b21;
+            --panel-soft: #182229;
+            --line: rgba(255, 255, 255, 0.08);
+            --text: #e9edef;
+            --muted: #8696a0;
+            --bubble: #202c33;
+            --bubble-self: linear-gradient(135deg, #d9fdd3 0%, #c6f5c0 100%);
+            --shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            min-height: 100%;
+        }
+
+        body {
+            margin: 0;
+            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at top left, rgba(37, 211, 102, 0.18), transparent 28%),
+                radial-gradient(circle at top right, rgba(18, 140, 126, 0.16), transparent 24%),
+                linear-gradient(160deg, #081017 0%, #0b141a 44%, #101a21 100%);
+            display: grid;
+            place-items: center;
+            padding: 24px;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 36px 36px;
+            mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), transparent 90%);
+            pointer-events: none;
+        }
+
+        .app-shell {
+            width: min(1120px, 100%);
+            min-height: min(92vh, 920px);
+            background: rgba(17, 27, 33, 0.88);
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 28px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            display: grid;
+            grid-template-columns: 360px 1fr;
+        }
+
+        .sidebar {
+            background:
+                linear-gradient(180deg, rgba(18, 27, 33, 0.96), rgba(14, 22, 28, 0.96)),
+                radial-gradient(circle at top, rgba(37, 211, 102, 0.08), transparent 50%);
+            border-right: 1px solid var(--line);
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .brand-mark {
+            width: 52px;
+            height: 52px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, var(--wa-green) 0%, var(--wa-green-dark) 100%);
+            display: grid;
+            place-items: center;
+            font-size: 26px;
+            box-shadow: 0 18px 30px rgba(37, 211, 102, 0.25);
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-size: 1.1rem;
+            letter-spacing: 0.2px;
+        }
+
+        .brand p {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        .status-card {
+            border: 1px solid var(--line);
+            border-radius: 24px;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 18px;
+        }
+
+        .status-label {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.16em;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            border-radius: 999px;
+            background: rgba(37, 211, 102, 0.12);
+            color: #baf5cc;
+            font-weight: 600;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--wa-green);
+            box-shadow: 0 0 0 6px rgba(37, 211, 102, 0.14);
+        }
+
+        .actions {
+            display: grid;
+            gap: 14px;
+        }
+
+        .connect-btn,
+        .send-btn {
+            border: 0;
+            border-radius: 16px;
+            cursor: pointer;
+            font-weight: 700;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        }
+
+        .connect-btn {
+            width: 100%;
+            padding: 16px 18px;
+            background: linear-gradient(135deg, var(--wa-green) 0%, var(--wa-green-dark) 100%);
+            color: #06240f;
+            box-shadow: 0 18px 30px rgba(37, 211, 102, 0.24);
+        }
+
+        .connect-btn:hover,
+        .send-btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .connect-btn:active,
+        .send-btn:active {
+            transform: translateY(0);
+        }
+
+        .sidebar-note {
+            margin-top: auto;
+            padding: 18px;
+            border-radius: 22px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
+            color: var(--muted);
+            font-size: 0.92rem;
+            line-height: 1.55;
+            border: 1px solid var(--line);
+        }
+
+        .chat-area {
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            background:
+                linear-gradient(rgba(11, 20, 26, 0.82), rgba(11, 20, 26, 0.82)),
+                radial-gradient(circle at center, rgba(37, 211, 102, 0.08), transparent 46%);
+        }
+
+        .chat-header {
+            padding: 22px 26px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--line);
+            background: rgba(17, 27, 33, 0.72);
+        }
+
+        .chat-title {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .chat-title strong {
+            font-size: 1.05rem;
+        }
+
+        .chat-title span {
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        .chat-badge {
+            padding: 10px 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #c9d7dc;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: 0.9rem;
+        }
+
+        .chat-scroll {
+            padding: 26px;
+            overflow-y: auto;
+        }
+
+        .chat-scroll::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        .chat-scroll::-webkit-scrollbar-thumb {
+            background: rgba(134, 150, 160, 0.28);
+            border-radius: 999px;
+            border: 2px solid transparent;
+            background-clip: content-box;
+        }
+
+        #chat {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        #chat li {
+            align-self: flex-start;
+            max-width: min(78%, 560px);
+            padding: 14px 16px;
+            border-radius: 18px 18px 18px 6px;
+            background: var(--bubble);
+            color: var(--text);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+            line-height: 1.45;
+            word-break: break-word;
+        }
+
+        #chat li b {
+            color: #7ee2a8;
+        }
+
+        .composer {
+            padding: 20px 26px 26px;
+            border-top: 1px solid var(--line);
+            background: rgba(17, 27, 33, 0.84);
+        }
+
+        .composer-card {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 12px;
+            align-items: center;
+            padding: 14px;
+            border-radius: 24px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .field {
+            width: 100%;
+            border: 1px solid transparent;
+            outline: none;
+            border-radius: 16px;
+            padding: 14px 16px;
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text);
+            font-size: 0.98rem;
+            transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .field::placeholder {
+            color: #6f8089;
+        }
+
+        .field:focus {
+            border-color: rgba(37, 211, 102, 0.45);
+            background: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 0 0 4px rgba(37, 211, 102, 0.09);
+        }
+
+        .send-btn {
+            padding: 14px 20px;
+            background: linear-gradient(135deg, #2adf72 0%, #1ea95f 100%);
+            color: #072511;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 920px) {
+            body {
+                padding: 14px;
+            }
+
+            .app-shell {
+                grid-template-columns: 1fr;
+                min-height: auto;
+            }
+
+            .sidebar {
+                border-right: 0;
+                border-bottom: 1px solid var(--line);
+            }
+
+            .composer-card {
+                grid-template-columns: 1fr;
+            }
+
+            #chat li {
+                max-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+<main class="app-shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark">⌁</div>
+            <div>
+                <h1>WebSocket Chat</h1>
+                <p>Uma interface moderna, leve e em tempo real</p>
+            </div>
+        </div>
+
+        <div class="status-card">
+            <div class="status-label">Conexão</div>
+            <div class="status-pill">
+                <span class="status-dot"></span>
+                Pronto para conectar
+            </div>
+        </div>
+
+        <div class="actions">
+            <button class="connect-btn" onclick="conectar()">Conectar ao Servidor</button>
+        </div>
+
+        <div class="sidebar-note">
+            Digite seu nome, conecte no websocket e envie mensagens para a sala pública. A experiência foi redesenhada para parecer mais com o WhatsApp Web.
+        </div>
+    </aside>
+
+    <section class="chat-area">
+        <header class="chat-header">
+            <div class="chat-title">
+                <strong>Sala pública</strong>
+                <span>Mensagens em tempo real via STOMP + SockJS</span>
+            </div>
+            <div class="chat-badge">Online</div>
+        </header>
+
+        <div class="chat-scroll">
+            <ul id="chat"></ul>
+        </div>
+
+        <div class="composer">
+            <div class="composer-card">
+                <input type="text" id="nome" class="field" placeholder="Seu nome">
+                <input type="text" id="mensagem" class="field" placeholder="Escreva sua mensagem">
+                <button class="send-btn" onclick="enviarMensagem()">Enviar</button>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script>
+    var stompClient = null;
+
+    function conectar() {
+        // 1. Faz o Handshake na porta que configuramos no Spring
+        var socket = new SockJS('/ws-connect');
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function (frame) {
+            console.log('Conectado: ' + frame);
+            alert("Conectado com sucesso!");
+
+            // 2. Sintoniza na rádio (Subscribe) para ouvir as respostas do servidor
+            stompClient.subscribe('/topic/sala-publica', function (resposta) {
+                var corpo = JSON.parse(resposta.body);
+                var chat = document.getElementById('chat');
+                chat.innerHTML += "<li><b>" + corpo.remetente + ":</b> " + corpo.texto + "</li>";
+            });
+        });
+    }
+
+    function enviarMensagem() {
+        var remetente = document.getElementById('nome').value;
+        var texto = document.getElementById('mensagem').value;
+        var payload = JSON.stringify({'remetente': remetente, 'texto': texto});
+
+        // 3. Fala no microfone (Send) mandando para o Controller do Spring
+        stompClient.send("/app/enviar-mensagem", {}, payload);
+    }
+</script>
+</body>
+</html>

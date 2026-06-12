@@ -3,7 +3,12 @@ package org.gabguimaraes.whatsappclone.websocketserverapi;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = {
+        "org.gabguimaraes.whatsappclone.websocketserverapi",
+        "config",
+        "controller",
+        "model"
+})
 public class WebsocketServerApiApplication {
 
     public static void main(String[] args) {
