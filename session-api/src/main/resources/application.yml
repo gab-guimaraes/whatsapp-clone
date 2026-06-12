@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: session-api
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+session:
+  ttl: ${SESSION_TTL:5m}
