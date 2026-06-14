@@ -1,19 +1,22 @@
 package controller;
 
+import jakarta.validation.Valid;
+import model.Message;
+import service.MessageProducer;
 import org.springframework.messaging.handler.annotation.MessageMapping;
-import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
 
 @Controller
 public class MessageController {
 
-    public record MensagemSimples(String remetente, String texto) {}
+    private final MessageProducer messageProducer;
+
+    public MessageController(MessageProducer messageProducer) {
+        this.messageProducer = messageProducer;
+    }
 
     @MessageMapping("/enviar-mensagem")
-
-    @SendTo("/topic/sala-publica")
-    public MensagemSimples receberEespalhar(MensagemSimples mensagem) {
-        System.out.println("Chegou uma mensagem de: " + mensagem.remetente());
-        return mensagem;
+    public void send(@Valid Message message) {
+        messageProducer.send(message);
     }
 }

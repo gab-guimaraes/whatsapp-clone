@@ -402,15 +402,15 @@
         </div>
 
         <div class="sidebar-note">
-            Digite seu nome, conecte no websocket e envie mensagens para a sala pública. A experiência foi redesenhada para parecer mais com o WhatsApp Web.
+            Informe seu UUID, conecte no WebSocket e envie mensagens para processamento no Kafka.
         </div>
     </aside>
 
     <section class="chat-area">
         <header class="chat-header">
             <div class="chat-title">
-                <strong>Sala pública</strong>
-                <span>Mensagens em tempo real via STOMP + SockJS</span>
+                <strong>Publicador de mensagens</strong>
+                <span>Entrada via STOMP e processamento via Kafka</span>
             </div>
             <div class="chat-badge">Desconectado</div>
         </header>
@@ -421,7 +421,7 @@
 
         <div class="composer">
             <div class="composer-card">
-                <input type="text" id="nome" class="field" placeholder="Seu nome">
+                <input type="text" id="conversation-id" class="field" placeholder="UUID da conversa">
                 <input type="text" id="mensagem" class="field" placeholder="Escreva sua mensagem">
                 <button class="send-btn" onclick="enviarMensagem()">Enviar</button>
             </div>
@@ -465,13 +465,6 @@
             document.getElementById('connection-state').innerHTML = '<span class="status-dot"></span> Conectado';
             document.querySelector('.chat-badge').textContent = 'Online';
             alert("Conectado com sucesso!");
-
-            // 2. Sintoniza na rádio (Subscribe) para ouvir as respostas do servidor
-            stompClient.subscribe('/topic/sala-publica', function (resposta) {
-                var corpo = JSON.parse(resposta.body);
-                var chat = document.getElementById('chat');
-                chat.innerHTML += "<li><b>" + corpo.remetente + ":</b> " + corpo.texto + "</li>";
-            });
         });
     }
 
@@ -481,12 +474,33 @@
             return;
         }
 
-        var remetente = document.getElementById('nome').value;
-        var texto = document.getElementById('mensagem').value;
-        var payload = JSON.stringify({'remetente': remetente, 'texto': texto});
+        var senderUserId = getManualUserId();
+        var conversationId = document.getElementById('conversation-id').value.trim();
+        var content = document.getElementById('mensagem').value.trim();
 
-        // 3. Fala no microfone (Send) mandando para o Controller do Spring
+        if (!senderUserId) {
+            return;
+        }
+
+        if (!uuidPattern.test(conversationId)) {
+            alert("UUID da conversa inválido.");
+            return;
+        }
+
+        if (!content) {
+            alert("A mensagem não pode estar vazia.");
+            return;
+        }
+
+        var payload = JSON.stringify({
+            'sender_user_id': senderUserId,
+            'conversation_id': conversationId,
+            'content': content
+        });
+
+        // A mensagem entra pelo WebSocket e o backend publica no Kafka.
         stompClient.send("/app/enviar-mensagem", {}, payload);
+        document.getElementById('mensagem').value = '';
     }
 </script>
 </body>

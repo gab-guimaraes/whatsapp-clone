@@ -4,9 +4,18 @@ server:
 spring:
   application:
     name: websocket-server-api
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
 
 app:
   session-api:
-    base-url: ${SESSION_API_BASE_URL:http://localhost:8081}
+    base-url: ${SESSION_API_BASE_URL:http://localhost:8083}
   websocket-server:
     url: ${WEBSOCKET_SERVER_URL:ws://localhost:8080/ws-connect}
+  kafka:
+    send-message-topic: ${SEND_MESSAGE_TOPIC:send-message-topic}
